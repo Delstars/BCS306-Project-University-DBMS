@@ -5,11 +5,11 @@ A complete **MySQL 8 + Python 3/Tkinter** classroom implementation based on the 
 
 ## Official implementation and alternative proposal
 
-The team's maintained implementation is **`UniversityProject1DB`**, installed with [`sql/ALL_IN_ONE_SETUP.sql`](sql/ALL_IN_ONE_SETUP.sql) (or the numbered scripts `01` through `05`). The existing [Tkinter application](app/main.py), tests, and design documentation target this implementation.
+The team's maintained implementation is **`UniversityProject1DB`**, installed with [`sql/ALL_IN_ONE_SETUP.sql`](sql/ALL_IN_ONE_SETUP.sql) (or the numbered scripts `01` through `05`). The maintained [NEXUS Tkinter application](app/main.py), tests, and design documentation target this implementation. The redesigned dashboard and visual layout from the group contribution were adapted using procedural Tkinter; the original SQL, accounts, views, procedures and permissions are unchanged.
 
 [`sql/BCS306_Project1_Simple_Updated.sql`](sql/BCS306_Project1_Simple_Updated.sql) is a separate group-member proposal retained for reference. It creates a different database, `bcs306_university`, and is not part of the supported setup. Do not run it as a replacement for the official scripts or mix its objects or accounts with them. Its embedded classroom passwords are public examples and should not be reused.
 
-Continue development and testing against the official implementation unless the team explicitly decides otherwise.
+The original [group ZIP](BCS306_University_Project.zip) is preserved for reference. Its internal SQL is the alternative proposal; do not use it to install the official application. Continue development and testing against the official implementation.
 
 ## GitHub publishing
 
@@ -39,7 +39,7 @@ This repository is public and already contains the project code. The `.gitignore
 | `p1_officer` | `CHANGE_ME_OFFICER` | Student management, phone numbers, controlled registrations and status updates |
 | `p1_report` | `CHANGE_ME_REPORT` | Approved registration/capacity views and advanced report only |
 
-**Security note:** These values are **placeholders**, not actual account passwords. Choose replacements and use those same passwords on the GUI login screen. The app's tab visibility is for usability; **MySQL GRANT/REVOKE permissions** are the true security boundary.
+**Security note:** These values are **placeholders**, not actual account passwords. Choose replacements and use those same passwords on the GUI login screen. The app's sidebar visibility is for usability; **MySQL GRANT/REVOKE permissions** are the true security boundary.
 
 ## Alternative: run separate SQL files in order
 
@@ -74,9 +74,9 @@ Every other added value is marked in `03_seed.sql`. Reset by rerunning the setup
 
 | File | Purpose |
 |---|---|
-| `app/main.py` | Lab 10-style procedural Tkinter login, role-specific menus, forms, searches, report text area and error dialogs |
+| `app/main.py` | NEXUS-style procedural Tkinter interface, role-specific sidebar, dashboard, forms and scrollable query results |
 | `app/test_connection.py` | Lab 10-style direct mysql.connector credential/connection test |
-| `docs/ERD.md` + `docs/ERD.dot` | GitHub-renderable Mermaid overview and detailed Graphviz source (`dot -Tpng docs/ERD.dot -o ERD.png`) |
+| `docs/ERD.drawio`, `docs/ERD.md`, `docs/ERD.dot` | Editable Draw.io diagram, complete Mermaid ERD, and Graphviz source |
 | `docs/PROJECT_TASKS_1_TO_5.md` | Model analysis, 3NF design, implementation, evaluation, and report content |
 | `docs/EXPECTED_BASELINE_REPORT.csv` | **Predicted** report rows computed from seed data (not a captured MySQL output) |
 
@@ -90,6 +90,10 @@ Every other added value is marked in `03_seed.sql`. Reset by rerunning the setup
 - MySQL automatically audits four events: `REGISTRATION_CREATED`, `REGISTRATION_STATUS_CHANGED`, `FINAL_MARK_CHANGED`, `REGISTRATION_DELETED`. It records `USER()` to preserve the account that connected even when a procedure runs as its definer.
 - `RegistrationAudit` intentionally has no FK to Registration so audit history survives deletion. Only the Registrar gets SELECT on audit; none of the application accounts receives UPDATE/DELETE on it.
 - The chair must belong to the department they chair, and each department must have exactly one chair, enforced by a composite FK plus `NOT NULL` and `UNIQUE`. Because of the circular relationship, the chair FK is added **after initial seed data is inserted**.
+
+## Merged GUI and report documentation
+
+The group ZIP contributed the visual design, editable diagram approach, and report organization. The maintained GUI now uses the official account names and all original operations; dashboard counts are queried from the approved views. Use **Load for editing** on Student Maintenance to populate fields before editing. Results are scrollable and refresh after successful mutations. See [merge notes](docs/MERGE_NOTES.md) and [the technical report draft](docs/PROJECT_TASKS_1_TO_5.md). The newer GUI adds standard Tkinter layout and scrollbar methods; these UI presentation extensions are not all literal Lab 10 examples.
 
 ## How to demonstrate the three roles
 

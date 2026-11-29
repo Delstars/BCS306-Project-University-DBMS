@@ -60,3 +60,7 @@ There is **no honest way to claim every remaining syntax form appeared verbatim 
 6. Check capacity enforcement when two MySQL sessions attempt registration at the same time; ordinary single-session testing is insufficient to verify concurrency behavior.
 
 **Status:** Source reviewed, **not** independently verified running against a live MySQL database in this conversation. The GitHub README and project report should include screenshots only after local execution.
+
+## November 29 merge update
+
+The NEXUS visual style from the group ZIP was adapted into the procedural GUI, not copied as the original class-based `ttk` program. Added Tkinter layout options, `Scrollbar`, Text tags/configuration and a dashboard using ordinary aggregate SELECTs. These standard Python/Tkinter presentation methods extend the literal Lab 10 examples; the SQL schema and logic are unchanged. The callback ordering issue in Student Maintenance was corrected. Live MySQL and visual execution of the merged revision remain to be confirmed.

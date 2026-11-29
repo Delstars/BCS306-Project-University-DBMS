@@ -48,9 +48,9 @@
 
 The scenario contains **binary**, **recursive**, **identifying**, and **associative** relationships. The composite section identifier is necessary because Section 01 appears multiple times with different courses and terms. Participation is enforced using `NOT NULL` for mandatory references and nullable `AdvisorID` for optional advising.
 
-![Relational ERD](ERD.png)
+[Figure 1 — Full ERD (GitHub-renderable Mermaid)](ERD.md) · [Editable Draw.io source](ERD.drawio)
 
-*Figure 1 — Project 1 relational ERD. Blue: principal entities; yellow: existence-dependent/associative structures; green: Registration; pink: historical audit.*
+*Figure 1 — Project 1 relational ERD. The editable Draw.io version retains the group contribution’s visual approach and uses the official database attributes.*
 
 ## Task 2 — Database Schema Design, Conversion and 3NF (4 marks)
 
@@ -131,7 +131,7 @@ The database has three MySQL accounts for demonstration. Registrar has operation
 
 ### Desktop application
 
-`app/main.py` starts with a MySQL username/password login, creates a connection using the submitted credentials, and shows only menu actions relevant to each MySQL role. It uses simple function-based Tkinter forms, Label/Entry/Button/Text widgets, parameterized `cursor.execute(sql, params)` queries, `cursor.callproc`, error dialogs, and commit/rollback consistent with Lab 10. `tk.Text` and `tk.Frame` are standard display/container widgets added to show larger result sets. Student maintenance, student phone entries, capacity browsing, section creation, enrollment, controlled status changes, mark entry/completion, audit viewing, and advanced reporting are available as authorized.
+`app/main.py` starts with a MySQL username/password login, creates a connection using the submitted credentials, and shows only menu actions relevant to each MySQL role. It uses function-based Tkinter forms, Label/Entry/Button/Text widgets, a role-sensitive NEXUS sidebar, a dashboard populated from approved views, aligned scrollable results, parameterized `cursor.execute(sql, params)` queries, `cursor.callproc`, and commit/rollback. The visual design was adapted from the group contribution without changing database names or business operations. `tk.Text` and `tk.Frame` are standard display/container widgets added to show larger result sets. Student maintenance, student phone entries, capacity browsing, section creation, enrollment, controlled status changes, mark entry/completion, audit viewing, and advanced reporting are available as authorized.
 
 ### Advanced Academic Section Performance and Capacity Report
 
@@ -157,7 +157,7 @@ The baseline overall completed-mark mean is approximately **77.29** (seven compl
 
 | Test | Action | Expected database behavior | Evidence to capture |
 |---|---|---|---|
-| Valid login | Login as p1_officer with correct password | Success; allowed tabs displayed | Login and tabs screenshot |
+| Valid login | Login as p1_officer with correct password | Success; allowed sidebar items displayed | Login and dashboard screenshot |
 | Wrong password | Invalid MySQL password | MySQL access denied | Error dialog screenshot |
 | Valid registration | Register student 107 in BCS306 section 02 | New registration and creation audit; capacity decrements by 1 | Registration view and audit |
 | Duplicate registration | Register student 101 in BCS306 section 01 | SQLSTATE 45000; unchanged rows | DBMS rejection |
