@@ -22,7 +22,7 @@ window.title("NEXUS | University Academic Records")
 window.geometry("1280x780")
 window.minsize(1000, 650)
 window.configure(bg=BG)
-window.option_add("*Font", "Segoe UI 10")
+window.option_add("*Font", "{Segoe UI} 10")
 window.option_add("*Button.background", BLUE)
 window.option_add("*Button.foreground", WHITE)
 window.option_add("*Button.activeBackground", NAV)
@@ -311,12 +311,16 @@ def home():
              font=("Segoe UI", 16, "bold")).pack(anchor="w")
     tk.Label(quick, text="Choose an authorized workspace from the sidebar.",
              bg=WHITE, fg=MUTED).pack(anchor="w", pady=(5, 15))
-    tk.Button(quick, text="Browse sections", command=capacity_screen).pack(side="left", padx=4)
-    tk.Button(quick, text="Find registrations", command=registrations_screen).pack(side="left", padx=4)
+    shortcuts = tk.Frame(quick, bg=WHITE)
+    shortcuts.pack(fill="x")
+    tk.Button(shortcuts, text="Browse sections", command=capacity_screen).pack(side="left", padx=4)
+    tk.Button(shortcuts, text="Find registrations", command=registrations_screen).pack(side="left", padx=4)
+    more = tk.Frame(quick, bg=WHITE)
+    more.pack(fill="x", pady=(8, 0))
     if role != "p1_report":
-        tk.Button(quick, text="Manage students", command=students_screen).pack(side="left", padx=4)
+        tk.Button(more, text="Manage students", command=students_screen).pack(side="left", padx=4)
     if role == "p1_registrar" or role == "p1_report":
-        tk.Button(quick, text="Performance report", command=report_screen).pack(side="left", padx=4)
+        tk.Button(more, text="Performance report", command=report_screen).pack(side="left", padx=4)
     tk.Button(content, text="Refresh dashboard", command=home).pack(anchor="w", pady=10)
 
 def students_screen():
