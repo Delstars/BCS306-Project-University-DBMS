@@ -1,19 +1,36 @@
-"""BCS306 Project 1 - Lab 10 style Tkinter/MySQL application.
-
-Simple functions and standard Tkinter widgets instead of an advanced GUI framework.
-Tkinter Frame/Text are small standard GUI extensions needed to show report results.
-All SQL statements use fixed text and parameter placeholders, as taught in Lab 10.
+"""BCS306 Project 1 - procedural Tkinter GUI.
+NEXUS visual design adapted from the group ZIP; official database unchanged.
 """
 import tkinter as tk
 from tkinter import messagebox
 import mysql.connector
 
 DATABASE = "UniversityProject1DB"
+NAV = "#101A2E"
+BLUE = "#2563EB"
+CYAN = "#38BDF8"
+BG = "#F3F6FC"
+WHITE = "#FFFFFF"
+INK = "#17263D"
+MUTED = "#667992"
+BORDER = "#DBE4F0"
+
 connection = None
 role = ""
 window = tk.Tk()
-window.title("BCS306 - University Academic Records")
-window.geometry("1000x830")
+window.title("NEXUS | University Academic Records")
+window.geometry("1280x780")
+window.minsize(1000, 650)
+window.configure(bg=BG)
+window.option_add("*Font", "Segoe UI 10")
+window.option_add("*Button.background", BLUE)
+window.option_add("*Button.foreground", WHITE)
+window.option_add("*Button.activeBackground", NAV)
+window.option_add("*Button.activeForeground", WHITE)
+window.option_add("*Button.relief", "flat")
+window.option_add("*Button.borderWidth", 0)
+window.option_add("*Button.padX", 12)
+window.option_add("*Button.padY", 7)
 
 
 def clear_window():
@@ -21,13 +38,58 @@ def clear_window():
         widget.destroy()
 
 
+def nav_button(parent, title, command):
+    tk.Button(parent, text=title, command=command, anchor="w",
+              bg=NAV, fg=WHITE, activebackground="#1C2A43",
+              padx=14, pady=9).pack(fill="x", padx=8, pady=2)
+
+
+def workspace(title):
+    clear_window()
+    sidebar = tk.Frame(window, bg=NAV, width=222)
+    sidebar.pack(side="left", fill="y")
+    sidebar.pack_propagate(False)
+    tk.Label(sidebar, text="N / NEXUS", bg=NAV, fg=CYAN,
+             font=("Segoe UI", 18, "bold")).pack(anchor="w", padx=18, pady=(22, 2))
+    tk.Label(sidebar, text="UNIVERSITY MANAGEMENT", bg=NAV, fg="#ADBED5",
+             font=("Segoe UI", 9)).pack(anchor="w", padx=18, pady=(0, 20))
+    nav_button(sidebar, "Dashboard", home)
+    nav_button(sidebar, "Section capacity", capacity_screen)
+    nav_button(sidebar, "Registration search", registrations_screen)
+    if role != "p1_report":
+        nav_button(sidebar, "Student maintenance", students_screen)
+        nav_button(sidebar, "Telephone numbers", phone_screen)
+        nav_button(sidebar, "Registration operations", registration_operations)
+    if role == "p1_registrar":
+        nav_button(sidebar, "Sections and meetings", sections_screen)
+        nav_button(sidebar, "Academic results", marks_screen)
+        nav_button(sidebar, "Audit history", audit_screen)
+    if role == "p1_registrar" or role == "p1_report":
+        nav_button(sidebar, "Performance report", report_screen)
+    tk.Label(sidebar, text="SIGNED IN AS\n" + role, bg=NAV, fg="#ADBED5",
+             justify="left").pack(side="bottom", anchor="w", padx=18, pady=18)
+    area = tk.Frame(window, bg=BG)
+    area.pack(side="left", fill="both", expand=True)
+    top = tk.Frame(area, bg=WHITE, padx=18, pady=12)
+    top.pack(fill="x")
+    tk.Label(top, text=title, bg=WHITE, fg=INK, font=("Segoe UI", 17, "bold"),
+             wraplength=600, justify="left").pack(side="left")
+    tk.Button(top, text="Log out", command=log_out).pack(side="right")
+    content = tk.Frame(area, bg=BG, padx=18, pady=12)
+    content.pack(fill="both", expand=True)
+    return content
+
 def query(sql, values=()):
     cursor = connection.cursor()
     try:
         cursor.execute(sql, values)
         columns = cursor.column_names
         rows = cursor.fetchall()
+        connection.commit()
         return columns, rows
+    except mysql.connector.Error:
+        connection.rollback()
+        raise
     finally:
         cursor.close()
 
@@ -36,7 +98,9 @@ def execute(sql, values=()):
     cursor = connection.cursor()
     try:
         cursor.execute(sql, values)
+        affected = cursor.rowcount
         connection.commit()
+        return affected
     except mysql.connector.Error:
         connection.rollback()
         raise
@@ -62,10 +126,12 @@ def procedure(name, values):
         cursor.close()
 
 
-def alert_action(function):
+def alert_action(function, refresh=None):
     try:
         function()
         messagebox.showinfo("Success", "MySQL accepted the operation.")
+        if refresh is not None:
+            refresh()
     except (ValueError, mysql.connector.Error) as error:
         messagebox.showerror("Database error", str(error))
 
@@ -78,56 +144,118 @@ def display(text_box, sql, values=()):
         messagebox.showerror("Query failed", str(error))
 
 
+def student_id(entry):
+    try:
+        return int(entry.get())
+    except ValueError:
+        messagebox.showerror("Invalid StudentID", "Enter a numeric StudentID.")
+        return None
+
+
 def show_rows(text_box, columns, rows):
+    text_box.config(state="normal")
     text_box.delete("1.0", tk.END)
-    text_box.insert(tk.END, str(columns) + "\n")
-    text_box.insert(tk.END, "-" * 100 + "\n")
+    widths = []
+    for column in columns:
+        widths.append(len(column))
     for row in rows:
-        text_box.insert(tk.END, str(row) + "\n")
+        for index in range(len(columns)):
+            value = str(row[index]) if row[index] is not None else "NULL"
+            if len(value) > widths[index]:
+                widths[index] = len(value)
+    header = ""
+    for index in range(len(columns)):
+        header += columns[index].ljust(widths[index] + 2)
+    text_box.insert(tk.END, header + "\n", "heading")
+    text_box.insert(tk.END, "-" * len(header) + "\n", "heading")
+    for row in rows:
+        line = ""
+        for index in range(len(columns)):
+            value = str(row[index]) if row[index] is not None else "NULL"
+            line += value.ljust(widths[index] + 2)
+        text_box.insert(tk.END, line + "\n")
     if not rows:
         text_box.insert(tk.END, "No rows returned.\n")
+    text_box.insert(tk.END, "\nRows returned: " + str(len(rows)))
+    text_box.config(state="disabled")
 
 
 def screen(title, names):
-    clear_window()
-    tk.Label(window, text=title, font=("Arial", 18, "bold")).pack(pady=7)
-    tk.Button(window, text="Back to menu", command=home).pack(pady=4)
+    content = workspace(title)
     inputs = {}
-    for field in names:
-        frame = tk.Frame(window)
-        frame.pack()
-        tk.Label(frame, text=field, width=20, anchor="e").pack(side="left")
-        entry = tk.Entry(frame, width=43)
-        entry.pack(side="left", padx=5, pady=2)
-        inputs[field] = entry
-    action_bar = tk.Frame(window)
-    action_bar.pack(pady=6)
-    result_box = tk.Text(window, height=15, width=125, wrap="none")
-    result_box.pack(padx=6, pady=4, fill="both", expand=True)
+    if names:
+        form = tk.Frame(content, bg=WHITE, padx=12, pady=10,
+                        highlightbackground=BORDER, highlightthickness=1)
+        form.pack(fill="x", pady=(0, 10))
+        for index in range(len(names)):
+            field = names[index]
+            if index % 3 == 0:
+                row = tk.Frame(form, bg=WHITE)
+                row.pack(fill="x")
+            cell = tk.Frame(row, bg=WHITE)
+            cell.pack(side="left", fill="x", expand=True, padx=6, pady=4)
+            tk.Label(cell, text=field, bg=WHITE, fg=MUTED, anchor="w").pack(fill="x")
+            entry = tk.Entry(cell, width=16, relief="solid", bd=1)
+            entry.pack(fill="x", ipady=3)
+            inputs[field] = entry
+    action_bar = tk.Frame(content, bg=BG)
+    action_bar.pack(fill="x", pady=(0, 8))
+    panel = tk.Frame(content, bg=WHITE, highlightbackground=BORDER, highlightthickness=1)
+    panel.pack(fill="both", expand=True)
+    vertical = tk.Scrollbar(panel)
+    vertical.pack(side="right", fill="y")
+    horizontal = tk.Scrollbar(panel, orient="horizontal")
+    horizontal.pack(side="bottom", fill="x")
+    result_box = tk.Text(panel, height=8, width=40, wrap="none",
+                         font=("Consolas", 10), bg=WHITE, fg=INK, relief="flat",
+                         padx=10, pady=10, xscrollcommand=horizontal.set,
+                         yscrollcommand=vertical.set)
+    result_box.pack(side="left", fill="both", expand=True)
+    vertical.config(command=result_box.yview)
+    horizontal.config(command=result_box.xview)
+    result_box.tag_configure("heading", foreground=NAV, background="#EAF1FF")
+    result_box.config(state="disabled")
     return inputs, action_bar, result_box
-
 
 def show_login():
     clear_window()
-    tk.Label(window, text="University Academic Records", font=("Arial", 19, "bold")).pack(pady=30)
-    tk.Label(window, text="Log in with one of the MySQL accounts created in 04_security.sql").pack()
-    tk.Label(window, text="Host").pack()
-    host = tk.Entry(window, width=35)
+    left = tk.Frame(window, bg=NAV, width=410)
+    left.pack(side="left", fill="y")
+    left.pack_propagate(False)
+    tk.Label(left, text="N / NEXUS", bg=NAV, fg=CYAN,
+             font=("Segoe UI", 20, "bold")).pack(anchor="w", padx=34, pady=(70, 45))
+    tk.Label(left, text="One system.\nEvery academic\nrecord.", bg=NAV, fg=WHITE,
+             font=("Segoe UI", 29, "bold"), justify="left").pack(anchor="w", padx=34)
+    tk.Label(left, text="Student records, registration, marks\nand reporting in one workspace.",
+             bg=NAV, fg="#ADBED5", justify="left").pack(anchor="w", padx=34, pady=24)
+    tk.Label(left, text="BCS306  |  UNIVERSITY PROJECT", bg=NAV, fg="#ADBED5").pack(
+        side="bottom", anchor="w", padx=34, pady=30)
+    right = tk.Frame(window, bg=BG)
+    right.pack(side="left", fill="both", expand=True)
+    form = tk.Frame(right, bg=WHITE, padx=35, pady=30,
+                    highlightbackground=BORDER, highlightthickness=1)
+    form.pack(expand=True, padx=24, pady=24)
+    tk.Label(form, text="Welcome back", bg=WHITE, fg=INK,
+             font=("Segoe UI", 24, "bold")).pack(anchor="w")
+    tk.Label(form, text="Sign in with your assigned MySQL account.",
+             bg=WHITE, fg=MUTED).pack(anchor="w", pady=(4, 22))
+    tk.Label(form, text="Database host", bg=WHITE).pack(anchor="w")
+    host = tk.Entry(form, width=36)
     host.insert(0, "localhost")
-    host.pack()
-    tk.Label(window, text="Username").pack()
-    username = tk.Entry(window, width=35)
+    host.pack(fill="x", ipady=5, pady=(3, 13))
+    tk.Label(form, text="MySQL username", bg=WHITE).pack(anchor="w")
+    username = tk.Entry(form, width=36)
     username.insert(0, "p1_officer")
-    username.pack()
-    tk.Label(window, text="Password").pack()
-    password = tk.Entry(window, show="*", width=35)
-    password.pack()
+    username.pack(fill="x", ipady=5, pady=(3, 13))
+    tk.Label(form, text="Password", bg=WHITE).pack(anchor="w")
+    password = tk.Entry(form, show="*", width=36)
+    password.pack(fill="x", ipady=5, pady=(3, 18))
 
     def login():
         global connection, role
         user = username.get().strip()
         if user not in ("p1_registrar", "p1_officer", "p1_report"):
-            messagebox.showerror("Login error", "Choose one of the three project accounts.")
+            messagebox.showerror("Login error", "Choose one of the three official project accounts.")
             return
         try:
             connection = mysql.connector.connect(
@@ -139,8 +267,10 @@ def show_login():
         except mysql.connector.Error as error:
             messagebox.showerror("Login failed", str(error))
 
-    tk.Button(window, text="Connect to MySQL", command=login).pack(pady=15)
-
+    tk.Button(form, text="Sign in to dashboard", command=login).pack(fill="x")
+    tk.Label(form, text="Access is enforced by MySQL privileges.", bg=WHITE,
+             fg=MUTED).pack(anchor="w", pady=(16, 0))
+    password.focus_set()
 
 def log_out():
     global connection, role
@@ -152,23 +282,42 @@ def log_out():
 
 
 def home():
-    clear_window()
-    tk.Label(window, text="BCS306 - University Academic Records", font=("Arial", 18, "bold")).pack(pady=12)
-    tk.Label(window, text="Connected as: " + role).pack(pady=4)
-    tk.Button(window, text="Section Capacity", width=36, command=capacity_screen).pack(pady=4)
-    tk.Button(window, text="Registration Search", width=36, command=registrations_screen).pack(pady=4)
+    content = workspace("Academic overview")
+    tk.Label(content, text="Live database summary", bg=BG, fg=MUTED).pack(anchor="w")
+    try:
+        columns, rows = query("""SELECT COUNT(*), SUM(ActiveEnrollment), SUM(RemainingSeats)
+                                  FROM v_SectionCapacity""")
+        totals = rows[0]
+        columns, rows = query("SELECT COUNT(*) FROM v_RegistrationDetails")
+        labels = ("Course sections", "Active enrollments", "Available seats", "Registrations")
+        values = (totals[0], totals[1], totals[2], rows[0][0])
+        cards = tk.Frame(content, bg=BG)
+        cards.pack(fill="x", pady=15)
+        for index in range(len(labels)):
+            card = tk.Frame(cards, bg=WHITE, padx=12, pady=15,
+                            highlightbackground=BORDER, highlightthickness=1)
+            card.pack(side="left", fill="both", expand=True, padx=4)
+            tk.Label(card, text=labels[index], bg=WHITE, fg=MUTED).pack(anchor="w")
+            value = values[index] if values[index] is not None else 0
+            tk.Label(card, text=str(value), bg=WHITE, fg=NAV,
+                     font=("Segoe UI", 26, "bold")).pack(anchor="w")
+    except mysql.connector.Error as error:
+        tk.Label(content, text="Dashboard data unavailable: " + str(error),
+                 bg=BG, fg="#B91C1C", wraplength=650).pack(anchor="w")
+    quick = tk.Frame(content, bg=WHITE, padx=20, pady=20,
+                     highlightbackground=BORDER, highlightthickness=1)
+    quick.pack(fill="x", pady=8)
+    tk.Label(quick, text="Quick access", bg=WHITE,
+             font=("Segoe UI", 16, "bold")).pack(anchor="w")
+    tk.Label(quick, text="Choose an authorized workspace from the sidebar.",
+             bg=WHITE, fg=MUTED).pack(anchor="w", pady=(5, 15))
+    tk.Button(quick, text="Browse sections", command=capacity_screen).pack(side="left", padx=4)
+    tk.Button(quick, text="Find registrations", command=registrations_screen).pack(side="left", padx=4)
     if role != "p1_report":
-        tk.Button(window, text="Student Maintenance", width=36, command=students_screen).pack(pady=4)
-        tk.Button(window, text="Telephone Numbers", width=36, command=phone_screen).pack(pady=4)
-        tk.Button(window, text="Register Student / Change Status", width=36, command=registration_operations).pack(pady=4)
-    if role == "p1_registrar":
-        tk.Button(window, text="Sections and Meetings", width=36, command=sections_screen).pack(pady=4)
-        tk.Button(window, text="Academic Results", width=36, command=marks_screen).pack(pady=4)
-        tk.Button(window, text="Audit History", width=36, command=audit_screen).pack(pady=4)
+        tk.Button(quick, text="Manage students", command=students_screen).pack(side="left", padx=4)
     if role == "p1_registrar" or role == "p1_report":
-        tk.Button(window, text="Academic Section Performance Report", width=36, command=report_screen).pack(pady=4)
-    tk.Button(window, text="Log out", command=log_out).pack(pady=18)
-
+        tk.Button(quick, text="Performance report", command=report_screen).pack(side="left", padx=4)
+    tk.Button(content, text="Refresh dashboard", command=home).pack(anchor="w", pady=10)
 
 def students_screen():
     fields = ("StudentID", "FirstName", "MiddleName", "FamilyName",
@@ -205,34 +354,55 @@ def students_screen():
     def search():
         value = entries["StudentID"].get().strip()
         if value:
-            display(output, "SELECT * FROM Student WHERE StudentID=%s", (int(value),))
+            identifier = student_id(entries["StudentID"])
+            if identifier is not None:
+                display(output, "SELECT * FROM Student WHERE StudentID=%s", (identifier,))
         else:
             display(output, "SELECT * FROM Student ORDER BY StudentID")
-    def delete():
-        if role != "p1_registrar":
-            messagebox.showerror("Permission denied", "Registrar only.")
+    def load():
+        identifier = student_id(entries["StudentID"])
+        if identifier is None:
             return
-        if messagebox.askyesno("Confirm", "Delete this student?"):
-            alert_action(delete_student)
+        try:
+            columns, rows = query("""SELECT StudentID,FirstName,MiddleName,FamilyName,
+                DateOfBirth,Email,AdmissionYear,StudentStatus,DeptCode,AdvisorID,
+                Street,City,Emirate,PostalCode FROM Student WHERE StudentID=%s""", (identifier,))
+            show_rows(output, columns, rows)
+            if not rows:
+                messagebox.showwarning("Not found", "Student does not exist.")
+                return
+            for index in range(len(fields)):
+                entry = entries[fields[index]]
+                entry.delete(0, tk.END)
+                if rows[0][index] is not None:
+                    entry.insert(0, str(rows[0][index]))
+        except mysql.connector.Error as error:
+            messagebox.showerror("Load failed", str(error))
     def delete_student():
-        execute("DELETE FROM Student WHERE StudentID=%s", (int(entries["StudentID"].get()),))
+        count = execute("DELETE FROM Student WHERE StudentID=%s", (int(entries["StudentID"].get()),))
+        if count == 0:
+            raise ValueError("Student not found.")
+    def delete():
+        if messagebox.askyesno("Confirm", "Delete this student?"):
+            alert_action(delete_student, search)
+    def add_student_click():
+        alert_action(add, search)
+    def update_student_click():
+        alert_action(update, search)
     tk.Button(bar, text="Show / Search", command=search).pack(side="left", padx=4)
+    tk.Button(bar, text="Load for editing", command=load).pack(side="left", padx=4)
     tk.Button(bar, text="Add", command=add_student_click).pack(side="left", padx=4)
     tk.Button(bar, text="Update", command=update_student_click).pack(side="left", padx=4)
     if role == "p1_registrar":
         tk.Button(bar, text="Delete", command=delete).pack(side="left", padx=4)
-    def add_student_click():
-        alert_action(add)
-    def update_student_click():
-        alert_action(update)
     search()
-
 
 def phone_screen():
     entries, bar, output = screen("Student Telephone Numbers", ("StudentID", "PhoneNumber"))
     def show():
-        display(output, "SELECT * FROM StudentPhone WHERE StudentID=%s",
-                (int(entries["StudentID"].get()),))
+        identifier = student_id(entries["StudentID"])
+        if identifier is not None:
+            display(output, "SELECT * FROM StudentPhone WHERE StudentID=%s", (identifier,))
     def add():
         execute("INSERT INTO StudentPhone (StudentID,PhoneNumber) VALUES (%s,%s)",
                 (int(entries["StudentID"].get()), entries["PhoneNumber"].get()))
@@ -240,9 +410,9 @@ def phone_screen():
         execute("DELETE FROM StudentPhone WHERE StudentID=%s AND PhoneNumber=%s",
                 (int(entries["StudentID"].get()), entries["PhoneNumber"].get()))
     def add_click():
-        alert_action(add)
+        alert_action(add, show)
     def delete_click():
-        alert_action(delete)
+        alert_action(delete, show)
     tk.Button(bar, text="Show Phones", command=show).pack(side="left", padx=4)
     tk.Button(bar, text="Add Phone", command=add_click).pack(side="left", padx=4)
     tk.Button(bar, text="Delete Phone", command=delete_click).pack(side="left", padx=4)
@@ -261,8 +431,9 @@ def registrations_screen():
     def show():
         value = entries["StudentID"].get().strip()
         if value:
-            display(output, "SELECT * FROM v_RegistrationDetails WHERE StudentID=%s ORDER BY RegistrationID",
-                    (int(value),))
+            identifier = student_id(entries["StudentID"])
+            if identifier is not None:
+                display(output, "SELECT * FROM v_RegistrationDetails WHERE StudentID=%s ORDER BY RegistrationID", (identifier,))
         else:
             display(output, "SELECT * FROM v_RegistrationDetails ORDER BY RegistrationID")
     tk.Button(bar, text="Show Registrations", command=show).pack()
@@ -287,12 +458,12 @@ def registration_operations():
         execute("DELETE FROM Registration WHERE RegistrationID=%s",
                 (int(entries["RegistrationID"].get()),))
     def add_click():
-        alert_action(register)
+        alert_action(register, show)
     def status_click():
-        alert_action(status)
+        alert_action(status, show)
     def delete_click():
         if messagebox.askyesno("Confirm", "Delete registration and retain its audit history?"):
-            alert_action(delete)
+            alert_action(delete, show)
     def show():
         display(output, "SELECT * FROM v_RegistrationDetails ORDER BY RegistrationID")
     tk.Button(bar, text="Register", command=add_click).pack(side="left", padx=4)
@@ -328,11 +499,14 @@ def sections_screen():
            int(entries["MeetingNo"].get()),entries["DayOfWeek"].get(),
            entries["StartTime"].get(),entries["EndTime"].get(),entries["Room"].get()))
     def add_click():
-        alert_action(add_section)
+        alert_action(add_section, show)
     def meeting_click():
-        alert_action(add_meeting)
+        alert_action(add_meeting, show_meetings)
     def show():
         display(output, "SELECT * FROM Section ORDER BY AcademicYear,CourseCode,SectionNo")
+    def show_meetings():
+        display(output, "SELECT * FROM SectionMeeting ORDER BY CourseCode,SectionNo,MeetingNo")
+    tk.Button(bar, text="Show Meetings", command=show_meetings).pack(side="left", padx=4)
     tk.Button(bar, text="Create Section", command=add_click).pack(side="left", padx=4)
     tk.Button(bar, text="Add Meeting", command=meeting_click).pack(side="left", padx=4)
     tk.Button(bar, text="Refresh", command=show).pack(side="left", padx=4)
@@ -348,9 +522,9 @@ def marks_screen():
         procedure("CompleteRegistration", [int(entries["RegistrationID"].get()),
                                             float(entries["FinalMark"].get())])
     def mark_click():
-        alert_action(change_mark)
+        alert_action(change_mark, show)
     def complete_click():
-        alert_action(complete)
+        alert_action(complete, show)
     def show():
         display(output, "SELECT * FROM v_RegistrationDetails ORDER BY RegistrationID")
     tk.Button(bar, text="Set / Correct Mark", command=mark_click).pack(side="left", padx=4)
@@ -384,5 +558,13 @@ def report_screen():
     run()
 
 
-show_login()
-window.mainloop()
+def close_app():
+    if connection is not None and connection.is_connected():
+        connection.close()
+    window.destroy()
+
+
+if __name__ == "__main__":
+    window.protocol("WM_DELETE_WINDOW", close_app)
+    show_login()
+    window.mainloop()
