@@ -1,6 +1,6 @@
 # Integration notes — November 29, 2026
 
-The official database remains **UniversityProject1DB**. The group contribution `BCS306_University_Project.zip` and its alternative SQL are retained unchanged for reference.
+The official database remains **UniversityProject1DB**. The unused schema and original archive have been removed from the current repository to avoid installation confusion.
 
 | Contribution | Integration decision |
 |---|---|
@@ -10,7 +10,7 @@ The official database remains **UniversityProject1DB**. The group contribution `
 | Registration and results | Original procedure calls and role privileges retained; successful operations refresh their displays |
 | Section meetings | Original create operations retained; new meeting-list action |
 | Draw.io and Mermaid ERD | Rebuilt editable diagrams with official field names, complete audit snapshots and relationship keys |
-| Word schema and report drafts | Reviewed; useful organization and testing-evidence guidance retained in the maintained technical draft. Original Word files remain inside the ZIP. |
+| Word schema and report drafts | Reviewed; useful organization and testing-evidence guidance retained in the maintained technical draft. The maintained technical documentation describes the official implementation. |
 | Alternative SQL, role names, cached bytecode and redundant launch configs | Not imported into official implementation |
 
 ## Verification and testing

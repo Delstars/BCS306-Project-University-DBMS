@@ -3,13 +3,11 @@
 A complete **MySQL 8 + Python 3/Tkinter** classroom implementation based on the **Project 1** scenario in `BCS306_All_Projects.docx` and the approaches demonstrated in the **supplied Labs 1–7 and 9–10**. **Lab 8 was not included among the uploaded files.**
 
 
-## Official implementation and alternative proposal
+## Official database
 
 The team's maintained implementation is **`UniversityProject1DB`**, installed with [`sql/ALL_IN_ONE_SETUP.sql`](sql/ALL_IN_ONE_SETUP.sql) (or the numbered scripts `01` through `05`). The maintained [NEXUS Tkinter application](app/main.py), tests, and design documentation target this implementation. The redesigned dashboard and visual layout from the group contribution were adapted using procedural Tkinter; the original SQL, accounts, views, procedures and permissions are unchanged.
 
-[`sql/BCS306_Project1_Simple_Updated.sql`](sql/BCS306_Project1_Simple_Updated.sql) is a separate group-member proposal retained for reference. It creates a different database, `bcs306_university`, and is not part of the supported setup. Do not run it as a replacement for the official scripts or mix its objects or accounts with them. Its embedded classroom passwords are public examples and should not be reused.
-
-The original [group ZIP](BCS306_University_Project.zip) is preserved for reference. Its internal SQL is the alternative proposal; do not use it to install the official application. Continue development and testing against the official implementation.
+**Use only `UniversityProject1DB`.** Both installation methods below install the same database. The unused schema and old archive have been removed from the current repository.
 
 ## GitHub publishing
 
@@ -93,7 +91,7 @@ Every other added value is marked in `03_seed.sql`. Reset by rerunning the setup
 
 ## Merged GUI and report documentation
 
-The group ZIP contributed the visual design, editable diagram approach, and report organization. The maintained GUI now uses the official account names and all original operations; dashboard counts are queried from the approved views. Use **Load for editing** on Student Maintenance to populate fields before editing. Results are scrollable and refresh after successful mutations. See [merge notes](docs/MERGE_NOTES.md) and [the technical report draft](docs/PROJECT_TASKS_1_TO_5.md). The newer GUI adds standard Tkinter layout and scrollbar methods; these UI presentation extensions are not all literal Lab 10 examples.
+The merged application incorporates the team's visual design and editable ERD. The maintained GUI now uses the official account names and all original operations; dashboard counts are queried from the approved views. Use **Load for editing** on Student Maintenance to populate fields before editing. Results are scrollable and refresh after successful mutations. See [merge notes](docs/MERGE_NOTES.md) and [the technical report draft](docs/PROJECT_TASKS_1_TO_5.md). The newer GUI adds standard Tkinter layout and scrollbar methods; these UI presentation extensions are not all literal Lab 10 examples.
 
 ## How to demonstrate the three roles
 
