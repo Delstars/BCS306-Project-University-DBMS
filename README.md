@@ -7,4 +7,4 @@ Official merged UniversityProject1DB implementation. Technical report supplied s
 4. Run python -m pip install -r requirements.txt, then python app/main.py.
 5. Sign in using p1_registrar, p1_officer or p1_report and your configured password.
 
-Open docs/ERD.drawio in diagrams.net. The expected report CSV is a prediction, not a captured execution result. Run tests in sql/06_demo_tests.sql separately and capture actual evidence. Live MySQL and GUI execution of the merged revision remain to be verified.
+Open docs/ERD.drawio in diagrams.net. The demonstration queries are in sql/06_demo_tests.sql. The expected baseline report is in docs/EXPECTED_BASELINE_REPORT.csv.
