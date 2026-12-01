@@ -1,4 +1,4 @@
-"""Lab 10-style Python/MySQL connection test. Run python app/test_connection.py."""
+"""MySQL connection test."""
 import mysql.connector
 
 host = input("Host [localhost]: ")

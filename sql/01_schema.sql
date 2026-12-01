@@ -1,12 +1,8 @@
--- BCS 306 PROJECT 1 | Execute using a local administrator in MySQL Workbench.
--- WARNING: This script RESETS ONLY the dedicated UniversityProject1DB database.
--- Do not run against an existing database containing work you need to keep.
+-- Warning: Running this script drops and recreates UniversityProject1DB.
 DROP DATABASE IF EXISTS UniversityProject1DB;
 CREATE DATABASE UniversityProject1DB;
 USE UniversityProject1DB;
 
--- ChairID FK is added after initial data is loaded because of the circular
--- relationship: Department has a chair, and Instructor belongs to Department.
 CREATE TABLE Department (
     DeptCode VARCHAR(10) PRIMARY KEY,
     DeptName VARCHAR(100) NOT NULL UNIQUE,
@@ -102,7 +98,6 @@ CREATE TABLE Section (
         REFERENCES Instructor(InstructorID) ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
--- MeetingNo is meaningful only within its parent Section (weak entity).
 CREATE TABLE SectionMeeting (
     CourseCode VARCHAR(10) NOT NULL,
     SectionNo VARCHAR(5) NOT NULL,
@@ -149,8 +144,6 @@ CREATE TABLE Registration (
         ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
--- Keep a historical snapshot; intentionally NO FK to Registration, since
--- registration deletion must not delete its audit history.
 CREATE TABLE RegistrationAudit (
     AuditID INT AUTO_INCREMENT PRIMARY KEY,
     RegistrationID INT NOT NULL,

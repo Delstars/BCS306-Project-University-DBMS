@@ -1,6 +1,4 @@
-"""BCS306 Project 1 - procedural Tkinter GUI.
-NEXUS visual design adapted from the group ZIP; official database unchanged.
-"""
+"""NEXUS university academic records application."""
 import tkinter as tk
 from tkinter import messagebox
 import mysql.connector

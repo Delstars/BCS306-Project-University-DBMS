@@ -1,9 +1,6 @@
--- BCS 306 PROJECT 1 | Rules, audit triggers, views, and procedures.
--- Run after 01_schema.sql and BEFORE 03_seed.sql (seed events are audited).
 USE UniversityProject1DB;
 
 DELIMITER //
--- Use triggers because the prerequisite columns have cascading foreign keys.
 CREATE TRIGGER trg_prerequisite_before_insert
 BEFORE INSERT ON CoursePrerequisite FOR EACH ROW
 BEGIN
@@ -27,7 +24,6 @@ BEFORE INSERT ON Registration FOR EACH ROW
 BEGIN
     DECLARE v_capacity INT DEFAULT NULL;
     DECLARE v_active INT DEFAULT 0;
-    -- FOR UPDATE serializes competing attempts to reserve the same section.
     SELECT MaximumCapacity INTO v_capacity
     FROM Section
     WHERE CourseCode=NEW.CourseCode AND SectionNo=NEW.SectionNo
@@ -57,8 +53,6 @@ BEGIN
        OR NEW.AcademicYear<>OLD.AcademicYear THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Registration identity cannot be changed';
     END IF;
-    -- Completed records are final; their mark may be corrected by Registrar,
-    -- but the enrollment should not be silently reopened or dropped.
     IF OLD.RegistrationStatus='Completed'
        AND NEW.RegistrationStatus<>'Completed' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Completed registration cannot be reopened';
@@ -182,8 +176,6 @@ BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN ROLLBACK; RESIGNAL; END;
     START TRANSACTION;
-    -- Lock the section before any regular SELECT establishes a read snapshot.
-    -- Otherwise a competing registration could commit while this call waits.
     SELECT MaximumCapacity INTO v_capacity FROM Section
       WHERE CourseCode=p_course AND SectionNo=p_section
         AND Semester=p_semester AND AcademicYear=p_year FOR UPDATE;
@@ -223,8 +215,6 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Use CompleteRegistration to set Completed';
     END IF;
     START TRANSACTION;
-    -- UPDATE invokes the capacity-checking trigger first; there is no
-    -- earlier ordinary SELECT that could establish a stale snapshot.
     UPDATE Registration SET RegistrationStatus=p_status WHERE RegistrationID=p_id;
     SELECT COUNT(*) INTO v_exists FROM Registration WHERE RegistrationID=p_id;
     IF v_exists=0 THEN
@@ -266,8 +256,6 @@ BEGIN
     COMMIT;
 END//
 
--- Lab 6 scalar/correlated subqueries, Lab 5 aggregates, Lab 6 JOIN.
--- Uses only joins, comparison subqueries, COUNT/AVG/MIN/MAX/ROUND.
 CREATE PROCEDURE GetSectionPerformanceReport(IN p_semester VARCHAR(15),IN p_year INT)
 BEGIN
     SELECT sec.CourseCode,c.CourseTitle,d.DeptName AS DepartmentName,

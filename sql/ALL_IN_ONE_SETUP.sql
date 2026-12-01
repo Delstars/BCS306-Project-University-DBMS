@@ -1,12 +1,8 @@
--- BCS 306 PROJECT 1 | Execute using a local administrator in MySQL Workbench.
--- WARNING: This script RESETS ONLY the dedicated UniversityProject1DB database.
--- Do not run against an existing database containing work you need to keep.
+-- Warning: Running this script drops and recreates UniversityProject1DB.
 DROP DATABASE IF EXISTS UniversityProject1DB;
 CREATE DATABASE UniversityProject1DB;
 USE UniversityProject1DB;
 
--- ChairID FK is added after initial data is loaded because of the circular
--- relationship: Department has a chair, and Instructor belongs to Department.
 CREATE TABLE Department (
     DeptCode VARCHAR(10) PRIMARY KEY,
     DeptName VARCHAR(100) NOT NULL UNIQUE,
@@ -102,7 +98,6 @@ CREATE TABLE Section (
         REFERENCES Instructor(InstructorID) ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
--- MeetingNo is meaningful only within its parent Section (weak entity).
 CREATE TABLE SectionMeeting (
     CourseCode VARCHAR(10) NOT NULL,
     SectionNo VARCHAR(5) NOT NULL,
@@ -149,8 +144,6 @@ CREATE TABLE Registration (
         ON UPDATE CASCADE ON DELETE RESTRICT
 );
 
--- Keep a historical snapshot; intentionally NO FK to Registration, since
--- registration deletion must not delete its audit history.
 CREATE TABLE RegistrationAudit (
     AuditID INT AUTO_INCREMENT PRIMARY KEY,
     RegistrationID INT NOT NULL,
@@ -173,12 +166,9 @@ CREATE TABLE RegistrationAudit (
 
 SHOW TABLES;
 
--- BCS 306 PROJECT 1 | Rules, audit triggers, views, and procedures.
--- Run after 01_schema.sql and BEFORE 03_seed.sql (seed events are audited).
 USE UniversityProject1DB;
 
 DELIMITER //
--- Use triggers because the prerequisite columns have cascading foreign keys.
 CREATE TRIGGER trg_prerequisite_before_insert
 BEFORE INSERT ON CoursePrerequisite FOR EACH ROW
 BEGIN
@@ -202,7 +192,6 @@ BEFORE INSERT ON Registration FOR EACH ROW
 BEGIN
     DECLARE v_capacity INT DEFAULT NULL;
     DECLARE v_active INT DEFAULT 0;
-    -- FOR UPDATE serializes competing attempts to reserve the same section.
     SELECT MaximumCapacity INTO v_capacity
     FROM Section
     WHERE CourseCode=NEW.CourseCode AND SectionNo=NEW.SectionNo
@@ -232,8 +221,6 @@ BEGIN
        OR NEW.AcademicYear<>OLD.AcademicYear THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Registration identity cannot be changed';
     END IF;
-    -- Completed records are final; their mark may be corrected by Registrar,
-    -- but the enrollment should not be silently reopened or dropped.
     IF OLD.RegistrationStatus='Completed'
        AND NEW.RegistrationStatus<>'Completed' THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Completed registration cannot be reopened';
@@ -357,8 +344,6 @@ BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN ROLLBACK; RESIGNAL; END;
     START TRANSACTION;
-    -- Lock the section before any regular SELECT establishes a read snapshot.
-    -- Otherwise a competing registration could commit while this call waits.
     SELECT MaximumCapacity INTO v_capacity FROM Section
       WHERE CourseCode=p_course AND SectionNo=p_section
         AND Semester=p_semester AND AcademicYear=p_year FOR UPDATE;
@@ -398,8 +383,6 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Use CompleteRegistration to set Completed';
     END IF;
     START TRANSACTION;
-    -- UPDATE invokes the capacity-checking trigger first; there is no
-    -- earlier ordinary SELECT that could establish a stale snapshot.
     UPDATE Registration SET RegistrationStatus=p_status WHERE RegistrationID=p_id;
     SELECT COUNT(*) INTO v_exists FROM Registration WHERE RegistrationID=p_id;
     IF v_exists=0 THEN
@@ -441,8 +424,6 @@ BEGIN
     COMMIT;
 END//
 
--- Lab 6 scalar/correlated subqueries, Lab 5 aggregates, Lab 6 JOIN.
--- Uses only joins, comparison subqueries, COUNT/AVG/MIN/MAX/ROUND.
 CREATE PROCEDURE GetSectionPerformanceReport(IN p_semester VARCHAR(15),IN p_year INT)
 BEGIN
     SELECT sec.CourseCode,c.CourseTitle,d.DeptName AS DepartmentName,
@@ -500,18 +481,15 @@ BEGIN
 END//
 DELIMITER ;
 
--- BCS 306 PROJECT 1 | Original professor baseline, plus labelled supporting data.
--- Run AFTER 02_logic.sql so all eight original registrations produce audit records.
 USE UniversityProject1DB;
 
--- EXACT professor-provided departments.
 INSERT INTO Department (DeptCode,DeptName,Office,ChairID) VALUES
 ('CS','Computer Science','B-201',201),
 ('IT','Information Technology','B-203',202),
 ('CYB','Cybersecurity','C-105',203),
 ('AI','Artificial Intelligence','C-107',204);
 
--- EXACT professor-provided instructors. OfficeExtension was not supplied: NULL.
+-- Office extensions not supplied are NULL.
 INSERT INTO Instructor
 (InstructorID,FirstName,MiddleName,FamilyName,Email,Specialization,OfficeExtension,DeptCode) VALUES
 (201,'Sami','H.','Hassan','sami.hassan@uni.edu','Databases',NULL,'CS'),
@@ -520,7 +498,7 @@ INSERT INTO Instructor
 (204,'Hani','O.','Omar','hani.omar@uni.edu','AI',NULL,'AI'),
 (205,'Maha','A.','Ali','maha.ali@uni.edu','Software Engineering',NULL,'CS');
 
--- Instructor-provided students. Student addresses were not supplied: NULL.
+-- Addresses not supplied are NULL.
 INSERT INTO Student
 (StudentID,FirstName,MiddleName,FamilyName,DateOfBirth,Email,AdmissionYear,
  StudentStatus,DeptCode,AdvisorID) VALUES
@@ -538,7 +516,6 @@ INSERT INTO StudentPhone (StudentID,PhoneNumber) VALUES
 (103,'0501111003'),(104,'0501111004'),(105,'0501111005'),
 (106,'0501111006'),(107,'0501111007'),(108,'0501111008');
 
--- EXACT seven professor-provided courses.
 INSERT INTO Course (CourseCode,CourseTitle,Credits,AcademicLevel,CourseStatus,DeptCode) VALUES
 ('BCS306','Database Management Systems',3,3,'Active','CS'),
 ('BCS221','Networking Basics',3,2,'Active','IT'),
@@ -548,18 +525,14 @@ INSERT INTO Course (CourseCode,CourseTitle,Credits,AcademicLevel,CourseStatus,De
 ('NET222','Wireless Networks',3,2,'Active','IT'),
 ('CYS312','Cryptographic Algorithms and Protocols',3,3,'Active','CYB');
 
--- SYNTHESIZED SUPPORTING ROW (not in instructor Course data):
--- BCS301 requires BCS210, which is absent from the given Course rows.
--- Title/credits/level/status are illustrative and MUST be labelled in the report.
+-- Supplementary BCS210 record required by the prerequisite reference.
 INSERT INTO Course (CourseCode,CourseTitle,Credits,AcademicLevel,CourseStatus,DeptCode) VALUES
 ('BCS210','Prerequisite Course (Title Not Provided)',3,2,'Inactive','CS');
 
--- EXACT professor-provided recursive prerequisite pairs.
 INSERT INTO CoursePrerequisite (CourseCode,PrerequisiteCourseCode) VALUES
 ('BCS301','BCS210'),('NET222','BCS221'),
 ('CYS321','BCS221'),('CYS312','CYS321');
 
--- EXACT professor-provided sections; "01" and "02" are STRINGS.
 INSERT INTO Section
 (CourseCode,SectionNo,Semester,AcademicYear,MaximumCapacity,Classroom,DeliveryMode,InstructorID) VALUES
 ('BCS306','01','Fall',2026,8,'HUB-101','On-campus',201),
@@ -569,7 +542,7 @@ INSERT INTO Section
 ('BCS407','01','Fall',2026,7,'HUB-109','Hybrid',204),
 ('BCS301','01','Fall',2026,9,'HUB-111','On-campus',205);
 
--- SYNTHESIZED MEETINGS. No meeting data appeared in the instructor baseline.
+-- Supplementary section meeting data.
 INSERT INTO SectionMeeting
 (CourseCode,SectionNo,Semester,AcademicYear,MeetingNo,DayOfWeek,StartTime,EndTime,Room) VALUES
 ('BCS306','01','Fall',2026,1,'Monday','09:00','10:15','HUB-101'),
@@ -581,9 +554,7 @@ INSERT INTO SectionMeeting
 ('BCS407','01','Fall',2026,1,'Thursday','09:00','10:15','HUB-109'),
 ('BCS301','01','Fall',2026,1,'Tuesday','14:00','15:15','HUB-111');
 
--- EXACT professor IDs, students, course/section, status, marks.
--- ASSUMPTION: all eight given registrations refer to Fall 2026, since only
--- Fall 2026 sections exist. RegistrationDate was missing and is SYNTHESIZED.
+-- Sample registrations use Fall 2026 and supplementary registration dates.
 INSERT INTO Registration
 (RegistrationID,StudentID,CourseCode,SectionNo,Semester,AcademicYear,
  RegistrationDate,RegistrationStatus,FinalMark) VALUES
@@ -596,18 +567,12 @@ INSERT INTO Registration
 (1011,106,'BCS407','01','Fall',2026,'2026-09-01','Completed',95),
 (1014,108,'BCS306','02','Fall',2026,'2026-09-01','Completed',84);
 
--- Now enforce mandatory chair and matching-chair-department participation.
--- A composite FK ensures the ChairID is a member of THIS department.
 ALTER TABLE Department MODIFY ChairID INT NOT NULL;
 ALTER TABLE Department ADD CONSTRAINT FK_Department_Chair
     FOREIGN KEY (ChairID,DeptCode)
     REFERENCES Instructor(InstructorID,DeptCode)
     ON DELETE RESTRICT;
 
--- Baseline counts: 4 departments, 5 instructors, 8 students, 9 phones,
--- 7 specified courses + 1 labelled supporting course, 4 prerequisites,
--- 6 sections, 8 synthetic meetings, 8 registrations, 8 creation-audit rows.
--- Verification uses separate SELECT statements as in Labs 3-5.
 SELECT COUNT(*) AS TotalDepartments FROM Department;
 SELECT COUNT(*) AS TotalInstructors FROM Instructor;
 SELECT COUNT(*) AS TotalStudents FROM Student;
@@ -619,8 +584,6 @@ SELECT COUNT(*) AS TotalMeetings FROM SectionMeeting;
 SELECT COUNT(*) AS TotalRegistrations FROM Registration;
 SELECT COUNT(*) AS TotalAuditEvents FROM RegistrationAudit;
 
--- BCS 306 PROJECT 1 | Run as MySQL administrator AFTER schema, logic and seed.
--- CLASSROOM-ONLY demo passwords. CHANGE them before using on a shared server.
 USE UniversityProject1DB;
 
 DROP USER IF EXISTS 'p1_registrar'@'localhost';
@@ -630,7 +593,6 @@ CREATE USER 'p1_registrar'@'localhost' IDENTIFIED BY 'CHANGE_ME_REGISTRAR';
 CREATE USER 'p1_officer'@'localhost' IDENTIFIED BY 'CHANGE_ME_OFFICER';
 CREATE USER 'p1_report'@'localhost' IDENTIFIED BY 'CHANGE_ME_REPORT';
 
--- Registrar: operational table DML, but audit records remain read-only.
 GRANT SELECT,INSERT,UPDATE,DELETE ON UniversityProject1DB.Department TO 'p1_registrar'@'localhost';
 GRANT SELECT,INSERT,UPDATE,DELETE ON UniversityProject1DB.Instructor TO 'p1_registrar'@'localhost';
 GRANT SELECT,INSERT,UPDATE,DELETE ON UniversityProject1DB.Student TO 'p1_registrar'@'localhost';
@@ -650,8 +612,6 @@ GRANT EXECUTE ON PROCEDURE UniversityProject1DB.SetFinalMark TO 'p1_registrar'@'
 GRANT EXECUTE ON PROCEDURE UniversityProject1DB.CompleteRegistration TO 'p1_registrar'@'localhost';
 GRANT EXECUTE ON PROCEDURE UniversityProject1DB.GetSectionPerformanceReport TO 'p1_registrar'@'localhost';
 
--- Registration Officer: manage students, phones, controlled registration operations.
--- No direct mark UPDATE and no EXECUTE on either mark procedure.
 GRANT SELECT ON UniversityProject1DB.Department TO 'p1_officer'@'localhost';
 GRANT SELECT ON UniversityProject1DB.Instructor TO 'p1_officer'@'localhost';
 GRANT SELECT ON UniversityProject1DB.Course TO 'p1_officer'@'localhost';
@@ -665,7 +625,6 @@ GRANT SELECT ON UniversityProject1DB.v_SectionCapacity TO 'p1_officer'@'localhos
 GRANT EXECUTE ON PROCEDURE UniversityProject1DB.RegisterStudent TO 'p1_officer'@'localhost';
 GRANT EXECUTE ON PROCEDURE UniversityProject1DB.ChangeRegistrationStatus TO 'p1_officer'@'localhost';
 
--- Report account: only approved read-only views and one report procedure.
 GRANT SELECT ON UniversityProject1DB.v_RegistrationDetails TO 'p1_report'@'localhost';
 GRANT SELECT ON UniversityProject1DB.v_SectionCapacity TO 'p1_report'@'localhost';
 GRANT EXECUTE ON PROCEDURE UniversityProject1DB.GetSectionPerformanceReport TO 'p1_report'@'localhost';
@@ -674,39 +633,31 @@ SHOW GRANTS FOR 'p1_registrar'@'localhost';
 SHOW GRANTS FOR 'p1_officer'@'localhost';
 SHOW GRANTS FOR 'p1_report'@'localhost';
 
--- BCS 306 PROJECT 1 | Examples of labs 4-10 and the advanced report.
 USE UniversityProject1DB;
 
--- Student query: SELECT, JOIN, derived age, ORDER BY.
 SELECT StudentID,StudentName,Age,DeptName,StudentStatus
 FROM v_StudentDirectory ORDER BY DeptName,StudentName;
 
--- More than one phone number (GROUP BY / HAVING).
 SELECT s.StudentID,CONCAT(s.FirstName,' ',s.FamilyName) AS StudentName,
        COUNT(p.PhoneNumber) AS PhoneCount
 FROM Student s JOIN StudentPhone p ON s.StudentID=p.StudentID
 GROUP BY s.StudentID,s.FirstName,s.FamilyName HAVING COUNT(p.PhoneNumber)>1;
 
--- Course prerequisites (recursive relationship, self join).
 SELECT p.CourseCode,c.CourseTitle,p.PrerequisiteCourseCode,
        required.CourseTitle AS PrerequisiteTitle
 FROM CoursePrerequisite p JOIN Course c ON p.CourseCode=c.CourseCode
 JOIN Course required ON p.PrerequisiteCourseCode=required.CourseCode;
 
--- Section capacity: reusable view.
 SELECT * FROM v_SectionCapacity WHERE Semester='Fall' AND AcademicYear=2026
 ORDER BY CourseCode,SectionNo;
 
--- Registration details reusable view.
 SELECT * FROM v_RegistrationDetails
 WHERE Semester='Fall' AND AcademicYear=2026 ORDER BY RegistrationID;
 
--- Subquery: students with at least one completed mark above the global average.
 SELECT DISTINCT s.StudentID,s.FirstName,s.FamilyName
 FROM Student s JOIN Registration r ON s.StudentID=r.StudentID
 WHERE r.RegistrationStatus='Completed'
   AND r.FinalMark > (SELECT AVG(FinalMark) FROM Registration
                      WHERE RegistrationStatus='Completed' AND FinalMark IS NOT NULL);
 
--- Advanced report exactly as requested; returns qualifying sections for Fall 2026.
 CALL GetSectionPerformanceReport('Fall',2026);
